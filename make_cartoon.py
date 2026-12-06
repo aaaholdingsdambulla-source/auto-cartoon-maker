@@ -2,8 +2,10 @@ import os
 import json
 import time
 import asyncio
+import textwrap
 import requests
 import edge_tts
+from PIL import Image, ImageDraw
 from google import genai
 from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
 
@@ -38,6 +40,36 @@ async def generate_voice(text, filename):
     communicate = edge_tts.Communicate(text, "en-US-AnaNeural")
     await communicate.save(filename)
 
+def download_cartoon_image(image_prompt, img_path, seed):
+    encoded_prompt = requests.utils.quote(image_prompt)
+    urls = [
+        f"https://pollinations.ai{encoded_prompt}?width=1280&height=720&nologo=true&seed={seed}",
+        f"https://pollinations.ai{encoded_prompt}?width=1280&height=720&nologo=true&seed={seed}",
+    ]
+    for url in urls:
+        for attempt in range(2):
+            try:
+                res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=45)
+                if res.status_code == 200 and len(res.content) > 5000:
+                    with open(img_path, "wb") as f:
+                        f.write(res.content)
+                    with Image.open(img_path) as im:
+                        im.verify()
+                    return True
+            except Exception as e:
+                print(f"Image fetch retry ({attempt+1}) failed: {e}")
+                time.sleep(3)
+    return False
+
+def create_fallback_image(text, img_path, idx):
+    colors = [(52, 152, 219), (155, 89, 182), (46, 204, 113), (230, 126, 34), (231, 76, 60)]
+    bg_color = colors[idx % len(colors)]
+    img = Image.new("RGB", (1280, 720), color=bg_color)
+    draw = ImageDraw.Draw(img)
+    wrapped = "\n".join(textwrap.wrap(text, width=55))
+    draw.text((120, 300), wrapped, fill=(255, 255, 255))
+    img.save(img_path)
+
 clips = []
 for idx, scene in enumerate(story_data["scenes"]):
     print(f"Processing Scene {idx + 1}/{len(story_data['scenes'])}...")
@@ -46,11 +78,10 @@ for idx, scene in enumerate(story_data["scenes"]):
 
     asyncio.run(generate_voice(scene["narration"], audio_path))
 
-    encoded_prompt = requests.utils.quote(scene["image_prompt"])
-    img_url = f"https://pollinations.ai{encoded_prompt}?width=1280&height=720&nologo=true&seed={idx+100}"
-    img_data = requests.get(img_url, headers={"User-Agent": "Mozilla/5.0"}).content
-    with open(img_path, "wb") as f:
-        f.write(img_data)
+    success = download_cartoon_image(scene["image_prompt"], img_path, idx + 100)
+    if not success:
+        print(f"Using fallback scene card for scene {idx + 1}")
+        create_fallback_image(scene["narration"], img_path, idx)
 
     audio_clip = AudioFileClip(audio_path)
     duration = audio_clip.duration + 0.5
