@@ -25,14 +25,24 @@ Return ONLY valid JSON in this exact format, with no markdown formatting:
 }
 """
 
-print("Generating story script...")
-response = client.models.generate_content(
-    model="gemini-3.5-flash-lite",
-    contents=prompt,
-)
+def generate_story():
+    models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+    for attempt in range(6):
+        model_name = models_to_try[attempt % len(models_to_try)]
+        try:
+            print(f"Generating story script with {model_name} (attempt {attempt + 1})...")
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+            )
+            raw_text = response.text.strip().removeprefix("```json").removesuffix("```").strip()
+            return json.loads(raw_text)
+        except Exception as e:
+            print(f"Server busy ({e}), retrying in 15 seconds...")
+            time.sleep(15)
+    raise RuntimeError("Gemini servers are currently overloaded. Try again in a few minutes.")
 
-raw_text = response.text.strip().removeprefix("```json").removesuffix("```").strip()
-story_data = json.loads(raw_text)
+story_data = generate_story()
 print(f"Story Title: {story_data['title']}")
 
 async def generate_voice(text, filename):
@@ -49,7 +59,7 @@ def generate_cartoon_image(image_prompt, img_path):
             image.save(img_path)
             return True
         except Exception as e:
-            print(f"Attempt {attempt + 1} failed: {e} - retrying in 10s...")
+            print(f"Image attempt {attempt + 1} failed: {e} - retrying in 10s...")
             time.sleep(10)
     raise RuntimeError("Failed to generate image after 4 attempts.")
 
