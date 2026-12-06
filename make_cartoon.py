@@ -24,7 +24,8 @@ def get_story():
     raise RuntimeError("Gemini busy, please retry.")
 
 def make_image(img_prompt, path):
-    url = "https://api." + "https://cloudflare.com" + CF_ID + "/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    host = "api." + "cloudflare." + "com"
+    url = f"https://{host}/client/v4/accounts/{CF_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
     headers = {"Authorization": f"Bearer {CF_TOK}"}
     for _ in range(3):
         r = requests.post(url, headers=headers, json={"prompt": img_prompt, "steps": 4}, timeout=60)
