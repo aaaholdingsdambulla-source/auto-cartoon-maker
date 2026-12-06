@@ -11,7 +11,7 @@ from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 os.makedirs("assets", exist_ok=True)
 
-SVG_NS = "http://w3.org" + "/2000/svg"
+SVG_NS = "http://" + "www.w3.org" + "/2000/svg"
 
 prompt = f"""
 Write a fun, engaging 2-minute children's cartoon story broken into 8 scenes.
@@ -47,12 +47,10 @@ def generate_story():
 
 def clean_svg(svg_str):
     svg_str = svg_str.strip()
-    # Ensure exact xmlns namespace is present
     if "xmlns=" not in svg_str:
         svg_str = svg_str.replace("<svg", f'<svg xmlns="{SVG_NS}"', 1)
     else:
         svg_str = re.sub(r'xmlns=["\'][^"\']*["\']', f'xmlns="{SVG_NS}"', svg_str, count=1)
-    # Escape stray ampersands that break XML parsing
     svg_str = re.sub(r'&(?!amp;|lt;|gt;|quot;|apos;|#)', '&amp;', svg_str)
     return svg_str
 
