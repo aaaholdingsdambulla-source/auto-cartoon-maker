@@ -26,7 +26,7 @@ Return ONLY valid JSON in this exact format, with no markdown formatting:
 
 print("Generating story script...")
 response = client.models.generate_content(
-    model="gemini-2.5-flash",
+    model="gemini-3.5-flash-lite",
     contents=prompt,
 )
 
@@ -47,7 +47,7 @@ for idx, scene in enumerate(story_data["scenes"]):
     asyncio.run(generate_voice(scene["narration"], audio_path))
 
     encoded_prompt = requests.utils.quote(scene["image_prompt"])
-    img_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?width=1280&height=720&nologo=true&seed={idx+100}"
+    img_url = f"https://pollinations.ai{encoded_prompt}?width=1280&height=720&nologo=true&seed={idx+100}"
     img_data = requests.get(img_url, headers={"User-Agent": "Mozilla/5.0"}).content
     with open(img_path, "wb") as f:
         f.write(img_data)
