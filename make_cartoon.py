@@ -2,13 +2,13 @@ import os
 import json
 import time
 import asyncio
-import requests
 import edge_tts
 from google import genai
+from huggingface_hub import InferenceClient
 from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
 
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-HF_TOKEN = os.environ["HF_TOKEN"]
+hf_client = InferenceClient(token=os.environ["HF_TOKEN"])
 os.makedirs("assets", exist_ok=True)
 
 prompt = """
@@ -40,19 +40,18 @@ async def generate_voice(text, filename):
     await communicate.save(filename)
 
 def generate_cartoon_image(image_prompt, img_path):
-    api_url = "https://huggingface.co"
-    headers = {"Authorization": f"Bearer {HF_TOKEN}"}
-    payload = {"inputs": image_prompt}
-    
     for attempt in range(4):
-        res = requests.post(api_url, headers=headers, json=payload, timeout=60)
-        if res.status_code == 200:
-            with open(img_path, "wb") as f:
-                f.write(res.content)
+        try:
+            image = hf_client.text_to_image(
+                image_prompt,
+                model="black-forest-labs/FLUX.1-schnell"
+            )
+            image.save(img_path)
             return True
-        print(f"Model loading or busy (status {res.status_code}), retrying in 10s...")
-        time.sleep(10)
-    raise RuntimeError(f"Failed to generate image: {res.text}")
+        except Exception as e:
+            print(f"Attempt {attempt + 1} failed: {e} - retrying in 10s...")
+            time.sleep(10)
+    raise RuntimeError("Failed to generate image after 4 attempts.")
 
 clips = []
 for idx, scene in enumerate(story_data["scenes"]):
