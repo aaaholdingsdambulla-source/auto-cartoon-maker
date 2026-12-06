@@ -5,7 +5,7 @@ import asyncio
 import textwrap
 import requests
 import edge_tts
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from google import genai
 from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
 
@@ -20,7 +20,7 @@ Return ONLY valid JSON in this exact format, with no markdown formatting:
   "scenes": [
     {
       "narration": "Engaging storytelling narration or character dialogue for this scene (around 30-40 words).",
-      "image_prompt": "3D Pixar animation style, cute vibrant cartoon scene, [describe visual action and characters clearly], cinematic lighting, 16:9 aspect ratio"
+      "image_prompt": "3D Pixar animation style, cute vibrant cartoon scene, [describe visual action and characters clearly], cinematic lighting"
     }
   ]
 }
@@ -40,34 +40,65 @@ async def generate_voice(text, filename):
     communicate = edge_tts.Communicate(text, "en-US-AnaNeural")
     await communicate.save(filename)
 
+def clean_ascii(text):
+    return (
+        text.replace("’", "'")
+        .replace("‘", "'")
+        .replace("“", '"')
+        .replace("”", '"')
+        .replace("—", "-")
+        .replace("–", "-")
+        .encode("ascii", "ignore")
+        .decode("ascii")
+    )
+
 def download_cartoon_image(image_prompt, img_path, seed):
-    encoded_prompt = requests.utils.quote(image_prompt)
+    encoded = requests.utils.quote(image_prompt)
     urls = [
-        f"https://pollinations.ai{encoded_prompt}?width=1280&height=720&nologo=true&seed={seed}",
-        f"https://pollinations.ai{encoded_prompt}?width=1280&height=720&nologo=true&seed={seed}",
+        f"https://pollinations.ai{encoded}?width=1280&height=720&nologo=true&seed={seed}&model=flux",
+        f"https://api.airforce{encoded}&model=flux&size=16:9",
     ]
     for url in urls:
         for attempt in range(2):
             try:
                 res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=45)
-                if res.status_code == 200 and len(res.content) > 5000:
+                if res.status_code == 200 and len(res.content) > 10000:
                     with open(img_path, "wb") as f:
                         f.write(res.content)
                     with Image.open(img_path) as im:
                         im.verify()
                     return True
             except Exception as e:
-                print(f"Image fetch retry ({attempt+1}) failed: {e}")
-                time.sleep(3)
+                print(f"Fetch retry ({attempt+1}): {e}")
+                time.sleep(2)
     return False
 
 def create_fallback_image(text, img_path, idx):
-    colors = [(52, 152, 219), (155, 89, 182), (46, 204, 113), (230, 126, 34), (231, 76, 60)]
-    bg_color = colors[idx % len(colors)]
-    img = Image.new("RGB", (1280, 720), color=bg_color)
+    palettes = [
+        ((41, 128, 185), (109, 213, 250)),
+        ((142, 68, 173), (195, 155, 211)),
+        ((39, 174, 96), (130, 224, 170)),
+        ((211, 84, 0), (245, 176, 65)),
+        ((192, 57, 43), (241, 148, 138)),
+    ]
+    c1, c2 = palettes[idx % len(palettes)]
+    img = Image.new("RGB", (1280, 720), color=c1)
     draw = ImageDraw.Draw(img)
-    wrapped = "\n".join(textwrap.wrap(text, width=55))
-    draw.text((120, 300), wrapped, fill=(255, 255, 255))
+    for y in range(720):
+        r = int(c1[0] + (c2[0] - c1[0]) * (y / 720))
+        g = int(c1[1] + (c2[1] - c1[1]) * (y / 720))
+        b = int(c1[2] + (c2[2] - c1[2]) * (y / 720))
+        draw.line([(0, y), (1280, y)], fill=(r, g, b))
+
+    draw.rounded_rectangle([80, 120, 1200, 600], radius=30, fill=(20, 20, 35))
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
+    except Exception:
+        font = ImageFont.load_default()
+
+    safe_text = clean_ascii(text)
+    wrapped = "\n".join(textwrap.wrap(safe_text, width=48))
+    draw.multiline_text((130, 220), wrapped, fill=(255, 255, 255), font=font, spacing=14)
     img.save(img_path)
 
 clips = []
@@ -80,7 +111,7 @@ for idx, scene in enumerate(story_data["scenes"]):
 
     success = download_cartoon_image(scene["image_prompt"], img_path, idx + 100)
     if not success:
-        print(f"Using fallback scene card for scene {idx + 1}")
+        print(f"Generating illustrated scene card for scene {idx + 1}")
         create_fallback_image(scene["narration"], img_path, idx)
 
     audio_clip = AudioFileClip(audio_path)
@@ -93,7 +124,7 @@ for idx, scene in enumerate(story_data["scenes"]):
         .set_audio(audio_clip)
     )
     clips.append(img_clip)
-    time.sleep(2)
+    time.sleep(1)
 
 print("Rendering final cartoon video...")
 final_video = concatenate_videoclips(clips, method="compose")
