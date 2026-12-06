@@ -61,10 +61,7 @@ async def generate_voice(text, filename):
 def rot_pt(origin, length, angle_deg):
     ox, oy = origin
     rad = math.radians(angle_deg)
-    return (
-        ox + length * math.cos(rad),
-        oy + length * math.sin(rad)
-    )
+    return (ox + length * math.cos(rad), oy + length * math.sin(rad))
 
 def draw_capsule(draw, p1, p2, r1, r2, color):
     x1, y1 = p1
@@ -96,9 +93,7 @@ def draw_puppy_frame(t, duration, action):
     img = Image.new("RGB", (W, H), (135, 206, 250))
     draw = ImageDraw.Draw(img)
 
-    # Sun
     draw.ellipse([1080, 50, 1200, 170], fill=(255, 223, 0))
-
     progress = t / max(duration, 0.1)
 
     if action == "run":
@@ -112,27 +107,23 @@ def draw_puppy_frame(t, duration, action):
 
     scroll = t * speed
 
-    # Clouds
     for i in range(4):
         cx = int((i * 380 - scroll * 0.25) % (W + 250)) - 120
         cy = 90 + (i % 2) * 45
         draw.ellipse([cx, cy, cx + 130, cy + 55], fill=(255, 255, 255))
         draw.ellipse([cx + 35, cy - 20, cx + 115, cy + 45], fill=(255, 255, 255))
 
-    # Rolling Hills & Grass
     draw.ellipse([-200, 380, 750, 680], fill=(102, 187, 106))
     draw.ellipse([500, 360, 1500, 680], fill=(85, 170, 90))
     draw.rectangle([0, 515, W, H], fill=(67, 160, 71))
     draw.rectangle([0, 515, W, 530], fill=(129, 199, 132))
 
-    # Park Trees
     for i in range(5):
         tx = int((i * 320 - scroll * 0.85) % (W + 200)) - 100
         draw.rectangle([tx + 35, 380, tx + 65, 520], fill=(121, 85, 72))
         draw.ellipse([tx, 290, tx + 100, 410], fill=(46, 125, 50))
         draw.ellipse([tx + 15, 260, tx + 85, 350], fill=(56, 142, 60))
 
-    # Skeletal Kinematics
     jump_y = 0
     body_pitch = 0.0
     caught_ball = False
@@ -156,13 +147,11 @@ def draw_puppy_frame(t, duration, action):
         jump_y = abs(math.sin(t * 7.5)) * 14
         body_pitch = -6
 
-    # Ground Shadow
     shadow_scale = max(0.35, 1.0 - (jump_y / 240.0))
     sh_w = int(105 * shadow_scale)
     sh_h = int(16 * shadow_scale)
     draw.ellipse([480 - sh_w, 525 - sh_h, 480 + sh_w, 525 + sh_h], fill=(45, 115, 50))
 
-    # Spine & Joints
     root = (480, 445 - jump_y)
     hip = rot_pt(root, 62, 180 + body_pitch)
     shoulder = rot_pt(root, 62, body_pitch)
@@ -171,7 +160,6 @@ def draw_puppy_frame(t, duration, action):
     fur_dark = (192, 125, 42)
     fur_light = (255, 226, 155)
 
-    # Leg Angles
     if is_airborne:
         fl_up, fl_kn = 35, -25
         fr_up, fr_kn = 20, -15
@@ -197,11 +185,9 @@ def draw_puppy_frame(t, duration, action):
         bl_up, bl_kn = 98, 10
         br_up, br_kn = 85, 12
 
-    # 1. Far-side Legs
     draw_articulated_leg(draw, hip, 36, 36, bl_up, bl_kn, fur_dark, fur_dark)
     draw_articulated_leg(draw, shoulder, 36, 36, fl_up, fl_kn, fur_dark, fur_dark)
 
-    # 2. Tail
     wag_speed = 24 if action == "happy_wag" else 14
     tail_angle = -135 + body_pitch + math.sin(t * wag_speed) * 28
     tail_mid = rot_pt(hip, 32, tail_angle)
@@ -209,23 +195,19 @@ def draw_puppy_frame(t, duration, action):
     draw_capsule(draw, hip, tail_mid, 11, 8, fur_dark)
     draw_capsule(draw, tail_mid, tail_tip, 8, 4, fur_dark)
 
-    # 3. Torso
     draw_capsule(draw, hip, shoulder, 34, 38, fur_main)
     cx_pt, cy_pt = rot_pt(shoulder, 12, 45 + body_pitch)
     draw.ellipse([cx_pt - 26, cy_pt - 24, cx_pt + 26, cy_pt + 24], fill=fur_light)
 
-    # 4. Near-side Legs
     draw_articulated_leg(draw, hip, 36, 36, br_up, br_kn, fur_main, fur_light)
     draw_articulated_leg(draw, shoulder, 36, 36, fr_up, fr_kn, fur_main, fur_light)
 
-    # 5. Neck & Collar
     neck_top = rot_pt(shoulder, 36, -62 + body_pitch * 0.6)
     draw_capsule(draw, shoulder, neck_top, 24, 20, fur_main)
     collar_p1 = rot_pt(shoulder, 14, -145 + body_pitch)
     collar_p2 = rot_pt(shoulder, 22, 25 + body_pitch)
     draw_capsule(draw, collar_p1, collar_p2, 7, 7, (220, 40, 40))
 
-    # 6. Head & Face
     head_tilt = body_pitch * 0.5
     head_center = rot_pt(neck_top, 14, -20 + head_tilt)
     hx, hy = head_center
@@ -253,20 +235,18 @@ def draw_puppy_frame(t, duration, action):
     ear_tip = rot_pt(ear_pivot, 44, ear_flap)
     draw_capsule(draw, ear_pivot, ear_tip, 13, 11, fur_dark)
 
-    # 7. Red Ball
     gx, gy = rot_pt(snout_center, 24, 22 + head_tilt)
     if action == "jump_catch":
         if not caught_ball:
             bt = progress / 0.50
             bx = 1150 - bt * (1150 - gx)
             by = 495 - math.sin(bt * math.pi) * 235
-Use code with caution.
-else:
-bx, by = gx, gy
-draw.ellipse([bx - 18, by - 18, bx + 18, by + 18], fill=(235, 35, 35))
-draw.ellipse([bx - 10, by - 10, bx - 3, by - 3], fill=(255, 165, 165))
-elif action == "happy_wag":
-bx, by = 660, 512
+        else:
+            bx, by = gx, gy
+        draw.ellipse([bx - 18, by - 18, bx + 18, by + 18], fill=(235, 35, 35))
+        draw.ellipse([bx - 10, by - 10, bx - 3, by - 3], fill=(255, 165, 165))
+    elif action == "happy_wag":
+        bx, by = 660, 512
 draw.ellipse([bx - 18, by - 18, bx + 18, by + 18], fill=(235, 35, 35))
 draw.ellipse([bx - 10, by - 10, bx - 3, by - 3], fill=(255, 165, 165))
 return np.array(img)
