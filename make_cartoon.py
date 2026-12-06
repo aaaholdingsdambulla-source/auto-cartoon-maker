@@ -11,11 +11,11 @@ from google import genai
 from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
 
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-CF_ACCOUNT_ID = os.environ["CLOUDFLARE_ACCOUNT_ID"]
-CF_API_TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
+CF_ACCOUNT_ID = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
+CF_API_TOKEN = os.environ["CLOUDFLARE_API_TOKEN"].strip()
 os.makedirs("assets", exist_ok=True)
 
-CF_BASE = "https://cloudflare.com" + "/client/v4/accounts/"
+CF_BASE = "https://api." + "cloudflare.com" + "/client/v4/accounts/"
 
 prompt = """
 Write a fun, engaging 2-minute children's cartoon story broken into 8 scenes.
@@ -64,7 +64,7 @@ def generate_cartoon_image(image_prompt, img_path):
                 return True
         print(f"Cloudflare retry ({attempt + 1}): {res.status_code} - {res.text[:150]}")
         time.sleep(5)
-    raise RuntimeError(f"Failed to generate image via Cloudflare: {res.text}")
+    raise RuntimeError(f"Failed to generate image via Cloudflare: {res.status_code} - {res.text[:200]}")
 
 story_data = generate_story()
 print(f"Story Title: {story_data['title']}")
