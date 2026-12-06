@@ -1,6 +1,5 @@
 google-genai
 edge-tts
-requests
 moviepy==1.0.3
 Pillow==9.5.0
-huggingface_hub
+cairosvg
