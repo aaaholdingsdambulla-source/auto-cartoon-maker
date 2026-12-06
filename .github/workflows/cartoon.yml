@@ -29,6 +29,7 @@ jobs:
       - name: Generate Cartoon Video
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python make_cartoon.py
 
       - name: Upload Cartoon to GitHub Releases
